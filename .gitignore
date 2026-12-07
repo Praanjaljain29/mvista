@@ -37,6 +37,7 @@ data/thumbnails/
 data/previews/
 data/exports/
 data/logs/
+backend/data/
 
 # Database files
 *.db
