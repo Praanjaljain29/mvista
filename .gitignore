@@ -38,7 +38,7 @@ data/previews/
 data/exports/
 data/logs/
 backend/data/
-
+exp_8-12/
 # Database files
 *.db
 *.sqlite

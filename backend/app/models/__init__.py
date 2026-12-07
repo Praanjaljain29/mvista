@@ -14,6 +14,16 @@ from app.models.entity import Entity  # noqa: F401
 from app.models.entity_observation import EntityObservation  # noqa: F401
 from app.models.relationship import Relationship  # noqa: F401
 from app.models.evidence import Evidence  # noqa: F401
+# AI memory models (Experiments 08-12) — imported after all tables they FK into
+from app.models.ai_memory import (  # noqa: F401
+    AIFrameCaption,
+    AISegmentDescription,
+    AIVideoSummary,
+    AISegmentEmbedding,
+    AIChangePoint,
+    AIQALog,
+    AIProcessingState,
+)
 from app.database import Base  # noqa: F401
 
 __all__ = [
@@ -32,5 +42,12 @@ __all__ = [
     "EntityObservation",
     "Relationship",
     "Evidence",
+    "AIFrameCaption",
+    "AISegmentDescription",
+    "AIVideoSummary",
+    "AISegmentEmbedding",
+    "AIChangePoint",
+    "AIQALog",
+    "AIProcessingState",
     "Base",
 ]

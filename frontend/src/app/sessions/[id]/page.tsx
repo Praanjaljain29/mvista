@@ -3,18 +3,21 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
   getSession,
-  listSessions,
+  getVideosForSession,
   createConversation,
   listConversations,
   getMessages,
   uploadVideo,
   getJobsForVideo,
+  getVideoAIStatus,
+  triggerAIPipeline,
 } from "@/lib/api";
 import type {
   SessionResponse,
   VideoResponse,
   ConversationResponse,
   MessageResponse,
+  AIStatusResponse,
 } from "@/lib/types";
 import WorkspaceLayout from "@/components/workspace/WorkspaceLayout";
 import LeftPanel from "@/components/workspace/LeftPanel";
@@ -28,20 +31,44 @@ export default function WorkspacePage() {
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [videos, setVideos] = useState<VideoResponse[]>([]);
   const [activeVideo, setActiveVideo] = useState<VideoResponse | null>(null);
+  const [selectedVideoId, setSelectedVideoId] = useState<number | null>(null);
   const [conversation, setConversation] =
     useState<ConversationResponse | null>(null);
   const [messages, setMessages] = useState<MessageResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [aiStatuses, setAIStatuses] = useState<
+    Record<number, AIStatusResponse>
+  >({});
 
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const aiPollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
+    null
+  );
+  const videosRef = useRef<VideoResponse[]>([]);
+  videosRef.current = videos;
+
+  const refreshAIStatuses = useCallback(async () => {
+    const current = videosRef.current;
+    if (current.length === 0) return;
+    const updates: Record<number, AIStatusResponse> = {};
+    await Promise.all(
+      current.map(async (v) => {
+        try {
+          updates[v.id] = await getVideoAIStatus(v.id);
+        } catch {
+          // backend offline or status unavailable
+        }
+      })
+    );
+    if (Object.keys(updates).length > 0) {
+      setAIStatuses((prev) => ({ ...prev, ...updates }));
+    }
+  }, []);
 
   const fetchVideos = useCallback(async () => {
-    // We fetch the full session list to get videos, using a lightweight approach
-    // by re-fetching sessions list and finding our session
     try {
-      const { items } = await listSessions(0, 100);
-      const found = items.find((s) => s.id === sessionId);
-      if (found) setSession(found);
+      const data = await getVideosForSession(sessionId);
+      setVideos(data.items);
     } catch {
       // ignore
     }
@@ -50,11 +77,13 @@ export default function WorkspacePage() {
   useEffect(() => {
     async function init() {
       try {
-        const [sess, convsData] = await Promise.all([
+        const [sess, convsData, videosData] = await Promise.all([
           getSession(sessionId),
           listConversations(sessionId),
+          getVideosForSession(sessionId).catch(() => ({ items: [], total: 0 })),
         ]);
         setSession(sess);
+        setVideos(videosData.items);
 
         // Load or create a conversation
         let conv = convsData.items[0] ?? null;
@@ -65,6 +94,9 @@ export default function WorkspacePage() {
 
         const msgData = await getMessages(conv.id);
         setMessages(msgData.items);
+
+        // Initial AI status fetch
+        await refreshAIStatuses();
       } catch {
         // backend offline
       } finally {
@@ -77,8 +109,52 @@ export default function WorkspacePage() {
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
       }
+      if (aiPollIntervalRef.current) {
+        clearInterval(aiPollIntervalRef.current);
+      }
     };
-  }, [sessionId]);
+  }, [sessionId, refreshAIStatuses]);
+
+  // Poll AI status every 5 seconds until all videos are fully indexed
+  useEffect(() => {
+    if (videos.length === 0) return;
+
+    const allDone = videos.every(
+      (v) => aiStatuses[v.id]?.embeddings_indexed === true
+    );
+    if (allDone) {
+      if (aiPollIntervalRef.current) {
+        clearInterval(aiPollIntervalRef.current);
+        aiPollIntervalRef.current = null;
+      }
+      return;
+    }
+
+    if (aiPollIntervalRef.current) return;
+
+    aiPollIntervalRef.current = setInterval(async () => {
+      const current = videosRef.current;
+      if (current.length === 0) return;
+      const allIndexed = current.every(
+        (v) => aiStatuses[v.id]?.embeddings_indexed === true
+      );
+      if (allIndexed) {
+        if (aiPollIntervalRef.current) {
+          clearInterval(aiPollIntervalRef.current);
+          aiPollIntervalRef.current = null;
+        }
+        return;
+      }
+      await refreshAIStatuses();
+    }, 5000);
+
+    return () => {
+      if (aiPollIntervalRef.current) {
+        clearInterval(aiPollIntervalRef.current);
+        aiPollIntervalRef.current = null;
+      }
+    };
+  }, [videos, aiStatuses, refreshAIStatuses]);
 
   async function handleUpload(file: File) {
     if (!session) return;
@@ -103,6 +179,13 @@ export default function WorkspacePage() {
       };
       setVideos((prev) => [...prev, optimistic]);
 
+      // Start AI processing automatically once media processing finishes
+      setTimeout(() => {
+        triggerAIPipeline(uploaded.id).catch(() => {
+          // AI pipeline trigger is best-effort
+        });
+      }, 3000);
+
       // Poll until all jobs complete
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
@@ -118,8 +201,14 @@ export default function WorkspacePage() {
               clearInterval(pollIntervalRef.current);
               pollIntervalRef.current = null;
             }
-            // Refresh session to get updated video list
+            // Refresh video list
             await fetchVideos();
+            // Kick off the AI pipeline for this video
+            try {
+              await triggerAIPipeline(uploaded.id);
+            } catch {
+              // best-effort
+            }
           }
         } catch {
           if (pollIntervalRef.current) {
@@ -131,6 +220,11 @@ export default function WorkspacePage() {
     } catch {
       // upload failed
     }
+  }
+
+  function handleSelectVideo(v: VideoResponse) {
+    setActiveVideo(v);
+    setSelectedVideoId(v.id);
   }
 
   if (loading) {
@@ -156,13 +250,23 @@ export default function WorkspacePage() {
           session={session}
           videos={videos}
           activeVideoId={activeVideo?.id ?? null}
-          onSelectVideo={setActiveVideo}
+          aiStatuses={aiStatuses}
+          onSelectVideo={handleSelectVideo}
           onUpload={handleUpload}
         />
       }
       center={<CenterPanel video={activeVideo} />}
       right={
-        <ChatPanel conversation={conversation} messages={messages} />
+        <ChatPanel
+          conversation={conversation}
+          messages={messages}
+          videoId={selectedVideoId}
+          aiStatus={
+            selectedVideoId !== null
+              ? aiStatuses[selectedVideoId] ?? null
+              : null
+          }
+        />
       }
     />
   );

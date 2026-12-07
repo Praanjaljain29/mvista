@@ -2,7 +2,7 @@ import logging
 import shutil
 from pathlib import Path
 
-from fastapi import UploadFile
+from fastapi import BackgroundTasks, UploadFile
 from sqlalchemy.orm import Session
 
 from app.models.video import Video
@@ -156,3 +156,21 @@ def delete_video_files(video: Video, data_dir: str) -> None:
     prev_dir = storage.preview_dir(data_dir, video.id)
     if prev_dir.exists():
         shutil.rmtree(prev_dir, ignore_errors=True)
+
+
+def enqueue_ai_pipeline(
+    db: Session,
+    video_id: int,
+    background_tasks: BackgroundTasks,
+    settings,
+):
+    """Create an ai_pipeline job and schedule it as a background task.
+
+    Returns the ProcessingJob record (status='queued') immediately.
+    The actual ML work runs in the background.
+    """
+    from app.services.ai_pipeline import run_ai_pipeline
+
+    pipeline_job = job_service.create_job(db, video_id, "ai_pipeline")
+    background_tasks.add_task(run_ai_pipeline, db, video_id, settings)
+    return pipeline_job

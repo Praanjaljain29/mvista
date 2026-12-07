@@ -94,6 +94,7 @@ export interface MessageResponse {
 export interface MessageCreate {
   role: string;
   content: string;
+  video_id?: number | null;
 }
 
 export interface MessageListResponse {
@@ -187,4 +188,55 @@ export interface StatsResponse {
   job_count: number;
   storage_bytes_used: number;
   recent_sessions: SessionResponse[];
+}
+
+// AI pipeline status (GET /api/videos/{id}/ai-status)
+export interface AIStatusResponse {
+  video_id: number;
+  visual_encoded: boolean;
+  temporal_encoded: boolean;
+  captions_generated: boolean;
+  summary_generated: boolean;
+  embeddings_indexed: boolean;
+  updated_at: string | null;
+}
+
+// Evidence item returned by the QA retrieval pipeline
+export interface QAEvidenceItem {
+  source_type: string;
+  timestamp: number | null;
+  text_content: string;
+  score: number;
+}
+
+// Assistant message extended with QA metadata
+export interface QAMessageResponse extends MessageResponse {
+  evidence: QAEvidenceItem[] | null;
+  abstained: boolean | null;
+}
+
+// Research import
+export interface ImportRequest {
+  archive_type: "exp10" | "exp11" | "exp12";
+  workspace_name: string;
+}
+
+export interface ImportReport {
+  imported: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
+
+// Response of POST /api/videos/{id}/ai-process
+export interface AIPipelineTriggerResponse {
+  job_id: number;
+  status: string;
+  video_id: number;
+}
+
+// Evidence list response
+export interface QAEvidenceListResponse {
+  items: QAEvidenceItem[];
+  total: number;
 }

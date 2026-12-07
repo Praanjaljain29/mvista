@@ -1,188 +1,253 @@
-# VISTA v2
+# VISTA v2 — Video Intelligence Platform
 
-**Video Intelligence and Semantic Temporal Analysis — Platform v2**
+**Video Intelligence and Semantic Temporal Analysis**
 
-VISTA v2 is a video memory and understanding platform. This repository contains the software platform: session management, video upload and media processing, database infrastructure, memory schema, and conversational interface. AI inference modules are not included in this phase.
+VISTA v2 is a full-stack video understanding platform that lets you upload any video and ask natural language questions about its content. It combines custom-trained visual and temporal encoders (Experiments 08–12) with BLIP captioning, Qwen language model, and hybrid retrieval — all running **100% offline on CPU**, no GPU required.
+
+![VISTA v2](docs/vista-banner.png)
+
+---
+
+## What It Does
+
+- Upload a video → AI automatically extracts visual memory frame-by-frame
+- Ask questions in plain English → get evidence-grounded answers with timestamps
+- All processing is local — no cloud APIs, no internet required after first setup
+
+---
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 14, TypeScript, Tailwind CSS |
+| Backend | FastAPI, Python 3.11+, SQLAlchemy, SQLite |
+| Visual Encoder | Custom MobileNetV4-Conv-S (EXP08, 2.49M params) |
+| Temporal Encoder | Custom 4-layer Transformer (EXP09, 3.82M params) |
+| Captioning | BLIP (Salesforce/blip-image-captioning-base) |
+| Language Model | Qwen2.5-0.5B-Instruct |
+| Retrieval | Hybrid FTS5 + semantic embeddings (MiniLM) |
+| Media | FFmpeg |
 
 ---
 
 ## Prerequisites
 
-- **Python 3.11+**
-- **Node.js 20+** and npm
-- **FFmpeg** in PATH (required for media metadata and thumbnail generation)
-- **Git**
+Install these before anything else:
 
-Verify before proceeding:
+| Tool | Version | Download |
+|---|---|---|
+| Python | 3.11+ | https://www.python.org/downloads/ |
+| Node.js | 20+ | https://nodejs.org/ |
+| FFmpeg | Any recent | https://www.gyan.dev/ffmpeg/builds/ (Windows) / `brew install ffmpeg` (Mac) / `apt install ffmpeg` (Linux) |
+| Git | Any | https://git-scm.com/ |
 
-```powershell
-python --version      # 3.11+
-node --version        # 20+
-ffmpeg -version       # any recent build
+Verify:
+```bash
+python --version    # 3.11+
+node --version      # 20+
+ffmpeg -version     # any
+git --version
 ```
 
 ---
 
-## Windows (PowerShell — Native)
+## Quick Start (Windows PowerShell)
 
-### 1. Clone and enter the repository
+### 1. Clone the repository
 
 ```powershell
-git clone <repo-url> mvista
+git clone https://github.com/Praanjaljain29/mvista.git
 cd mvista
+git checkout feature/exp08-12-integration
 ```
 
-### 2. Configure environment
+### 2. Download AI model checkpoints
+
+The two custom checkpoints must be placed in the `exp_8-12/` folder.
+If you have the files already (`.pt` files from the research experiments):
+
+```
+mvista/
+└── exp_8-12/
+    ├── vista_cpu_visual_encoder_exp08.pt   ← EXP08 visual encoder
+    └── vista_exp09_temporal_encoder.pt     ← EXP09 temporal encoder
+```
+
+> **Note:** These checkpoints are research artifacts and not included in the repository due to file size. Contact the repository owner to obtain them.
+
+### 3. Download HuggingFace models (one-time, then fully offline)
+
+Run this once to cache all models locally:
 
 ```powershell
+cd backend
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# Download all HuggingFace models to local cache (~1.6 GB total)
+python scripts\download_models.py
+```
+
+After this step, the system runs **completely offline**. No internet connection needed.
+
+### 4. Configure environment
+
+```powershell
+# From the backend/ directory
 Copy-Item .env.example .env
-# Edit .env if you want to change DATA_DIR or other settings
 ```
 
-### 3. Set up the Python backend
+Open `backend\.env` and set your FFmpeg path:
+
+```ini
+FFMPEG_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe
+FFPROBE_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffprobe.exe
+```
+
+> On Mac/Linux just use `ffmpeg` and `ffprobe` if they are on your PATH.
+
+### 5. Set up the database
 
 ```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-
-pip install --upgrade pip
-pip install -r requirements.txt
-
-# Apply database migrations
+# Still in backend/ with venv active
 alembic upgrade head
-
-# Start the API server
-uvicorn app.main:app --reload --port 8000
 ```
 
-The API will be available at `http://localhost:8000`. Docs at `http://localhost:8000/docs`.
-
-### 4. Set up the Next.js frontend (new terminal)
+### 6. Run the backend
 
 ```powershell
-cd frontend
+# From backend/ directory, venv active
+.\venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
+```
+
+Wait for:
+```
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000
+```
+
+### 7. Run the frontend (new terminal)
+
+```powershell
+cd mvista\frontend
 npm install
 npm run dev
 ```
 
-The frontend will be available at `http://localhost:3000`.
-
-### 5. Run backend tests
-
-```powershell
-cd backend
-.venv\Scripts\Activate.ps1
-pytest tests/ -v --tb=short
+Wait for:
 ```
+✓ Ready on http://localhost:3000
+```
+
+### 8. Open in browser
+
+Go to **http://localhost:3000**
 
 ---
 
-## WSL (Windows Subsystem for Linux)
-
-### 1. Install prerequisites inside WSL
+## Quick Start (Mac / Linux)
 
 ```bash
-sudo apt update && sudo apt install -y python3.11 python3.11-venv python3-pip ffmpeg
-# Install Node 20 via nvm:
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-source ~/.bashrc
-nvm install 20
-```
-
-### 2. Clone and configure
-
-```bash
-git clone <repo-url> mvista
+git clone https://github.com/Praanjaljain29/mvista.git
 cd mvista
-cp .env.example .env
-```
+git checkout feature/exp08-12-integration
 
-### 3. Backend
-
-```bash
+# Backend
 cd backend
-python3.11 -m venv .venv
-source .venv/bin/activate
-
+python3.11 -m venv venv
+source venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 
+# Download models (one-time)
+python scripts/download_models.py
+
+# Configure
+cp .env.example .env
+# Edit .env — set VISTA_MODELS_DIR, FFMPEG_PATH, FFPROBE_PATH
+
+# Migrate DB
 alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+
+# Start backend
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 4. Frontend (new terminal)
-
+New terminal:
 ```bash
-cd frontend
+cd mvista/frontend
 npm install
 npm run dev
 ```
 
 ---
 
-## Linux / macOS
+## FFmpeg Installation
 
-### 1. Install prerequisites
+### Windows
+1. Download from https://www.gyan.dev/ffmpeg/builds/ → **ffmpeg-release-essentials.zip**
+2. Extract to `C:\ffmpeg\`
+3. Set in `backend\.env`:
+   ```ini
+   FFMPEG_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe
+   FFPROBE_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffprobe.exe
+   ```
 
-**macOS (Homebrew):**
+### Mac
 ```bash
-brew install python@3.11 ffmpeg node@20
+brew install ffmpeg
+# Leave FFMPEG_PATH=ffmpeg in .env (it's on PATH)
 ```
 
-**Ubuntu/Debian:**
+### Linux
 ```bash
-sudo apt update && sudo apt install -y python3.11 python3.11-venv python3-pip ffmpeg nodejs npm
-```
-
-### 2. Clone and configure
-
-```bash
-git clone <repo-url> mvista
-cd mvista
-cp .env.example .env
-```
-
-### 3. Backend
-
-```bash
-cd backend
-python3.11 -m venv .venv
-source .venv/bin/activate
-
-pip install --upgrade pip
-pip install -r requirements.txt
-
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-```
-
-### 4. Frontend (new terminal)
-
-```bash
-cd frontend
-npm install
-npm run dev
+sudo apt install ffmpeg
+# Leave FFMPEG_PATH=ffmpeg in .env (it's on PATH)
 ```
 
 ---
 
-## Docker Compose
+## Environment Configuration
 
-Build and run both services with a single command:
+Full reference for `backend/.env`:
 
-```bash
-docker compose up --build
-```
+```ini
+# ── Paths ──────────────────────────────────────────────────────
+VISTA_MODELS_DIR=../exp_8-12
+DATABASE_URL=sqlite:///./data/vista.db
+DATA_DIR=./data
 
-- API: `http://localhost:8000`
-- Frontend: `http://localhost:3000`
+# ── FFmpeg (use full path on Windows) ──────────────────────────
+FFMPEG_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe
+FFPROBE_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffprobe.exe
 
-Video data persists in the `vista_data` named volume. To reset:
+# ── Offline mode (no downloads after first run) ─────────────────
+TRANSFORMERS_OFFLINE=1
+HF_HUB_OFFLINE=1
+HF_DATASETS_OFFLINE=1
 
-```bash
-docker compose down -v
+# ── Inference ──────────────────────────────────────────────────
+INFERENCE_DEVICE=cpu
+INFERENCE_THREADS=4
+
+# ── HuggingFace Model IDs (used during first download only) ────
+BLIP_MODEL_ID=Salesforce/blip-image-captioning-base
+QWEN_MODEL_ID=Qwen/Qwen2.5-0.5B-Instruct
+MINILM_MODEL_ID=sentence-transformers/all-MiniLM-L6-v2
+
+# ── Optional: SmolVLM2 experimental provider ───────────────────
+SMOLVLM2_ENABLED=false
+SMOLVLM2_BASE_MODEL_ID=HuggingFaceTB/SmolVLM2-256M-Video-Instruct
+SMOLVLM2_ADAPTER_PATH=
+
+# ── Server ─────────────────────────────────────────────────────
+CORS_ORIGINS=http://localhost:3000
+MAX_UPLOAD_SIZE_MB=2048
+ALLOWED_VIDEO_EXTENSIONS=mp4,mov,mkv,avi,webm
+LOG_LEVEL=INFO
 ```
 
 ---
@@ -193,60 +258,122 @@ docker compose down -v
 mvista/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py           # FastAPI app factory
-│   │   ├── config.py         # Settings from .env
-│   │   ├── database.py       # SQLAlchemy engine + get_db
-│   │   ├── models/           # SQLAlchemy ORM models
-│   │   ├── schemas/          # Pydantic v2 request/response schemas
-│   │   ├── routers/          # HTTP route handlers (thin)
-│   │   ├── services/         # Business logic
-│   │   ├── providers/        # AI provider interface stubs
-│   │   └── migrations/       # Alembic migration scripts
-│   ├── tests/
+│   │   ├── main.py                   # FastAPI app + lifespan
+│   │   ├── config.py                 # Settings from .env
+│   │   ├── database.py               # SQLAlchemy engine
+│   │   ├── ai/
+│   │   │   ├── visual_encoder.py     # EXP08 MobileNetV4 encoder
+│   │   │   ├── temporal_encoder.py   # EXP09 Transformer encoder
+│   │   │   └── preprocessing.py      # Frame sampling, chunking
+│   │   ├── models/                   # ORM models (12 tables)
+│   │   ├── schemas/                  # Pydantic v2 schemas
+│   │   ├── routers/                  # API route handlers
+│   │   ├── services/
+│   │   │   ├── ai_pipeline.py        # Full AI processing pipeline
+│   │   │   ├── qa_service.py         # Hybrid retrieval + QA
+│   │   │   ├── ffmpeg_service.py     # Media processing
+│   │   │   └── research_importer.py  # EXP10-12 data import
+│   │   └── providers/
+│   │       ├── registry.py           # Provider registry
+│   │       └── implementations/      # BLIP, Qwen, MiniLM, etc.
+│   ├── migrations/                   # Alembic migrations
+│   ├── scripts/
+│   │   └── download_models.py        # One-time model downloader
+│   ├── tests/                        # 35 passing tests
 │   ├── requirements.txt
 │   └── alembic.ini
 ├── frontend/
 │   ├── src/
-│   │   ├── app/              # Next.js App Router pages
-│   │   ├── components/       # Reusable UI components
-│   │   └── lib/              # API client + TypeScript types
-│   ├── package.json
-│   └── tsconfig.json
-├── data/                     # Git-ignored runtime storage
-│   ├── videos/
-│   ├── thumbnails/
-│   ├── previews/
-│   ├── exports/
-│   └── logs/
-├── docs/                     # Specification documents
-├── .env.example
-├── .gitignore
-├── ARCHITECTURE.md
+│   │   ├── app/                      # Next.js App Router
+│   │   └── components/
+│   │       └── workspace/
+│   │           ├── ChatPanel.tsx     # Video-scoped QA chat
+│   │           ├── EvidencePanel.tsx # Source evidence display
+│   │           └── LeftPanel.tsx     # AI status indicators
+│   └── package.json
+├── exp_8-12/                         # Model checkpoints (not in git)
+│   ├── vista_cpu_visual_encoder_exp08.pt
+│   ├── vista_exp09_temporal_encoder.pt
+│   └── smolvlm2_lora/                # Optional LoRA adapter
+├── ARCHITECTURE.md                   # Full technical deep-dive
 ├── docker-compose.yml
 └── README.md
 ```
 
 ---
 
-## Configuration
+## AI Models — Disk Space
 
-All configuration is read from `.env`. See `.env.example` for the full list of keys.
-
-| Key | Default | Description |
+| Model | Size | Source |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///./data/vista.db` | SQLAlchemy database URL |
-| `DATA_DIR` | `./data` | Root directory for all stored files |
-| `MAX_UPLOAD_SIZE_MB` | `2048` | Maximum video upload size |
-| `ALLOWED_VIDEO_EXTENSIONS` | `mp4,mov,mkv,avi,webm` | Accepted file extensions |
-| `FFMPEG_PATH` | `ffmpeg` | Path to ffmpeg binary |
-| `FFPROBE_PATH` | `ffprobe` | Path to ffprobe binary |
-| `LOG_LEVEL` | `INFO` | Python logging level |
-| `CORS_ORIGINS` | `http://localhost:3000` | Allowed CORS origins |
+| EXP08 visual encoder | 9.7 MB | Local checkpoint |
+| EXP09 temporal encoder | 14.9 MB | Local checkpoint |
+| BLIP captioning | ~933 MB | HuggingFace cache |
+| Qwen2.5-0.5B | ~630 MB | HuggingFace cache |
+| MiniLM-L6-v2 | ~90 MB | HuggingFace cache |
+| **Total** | **~1.7 GB** | |
+
+HuggingFace cache location:
+- Windows: `C:\Users\<you>\.cache\huggingface\hub\`
+- Mac/Linux: `~/.cache/huggingface/hub/`
 
 ---
 
-## Notes
+## Running Tests
 
-- No GPU or CUDA dependencies are used. The platform runs entirely on CPU.
-- AI provider slots (`video_understanding`, `memory_engine`, `agent_intelligence`) are present but return `NOT_CONFIGURED`. The chat interface will show a clear placeholder message.
-- The `data/` directory is excluded from version control. Back it up separately if it contains important session data.
+```powershell
+cd backend
+venv\Scripts\Activate.ps1
+pytest tests/ -v
+```
+
+Expected: **35 passed, 1 skipped**
+
+---
+
+## Docker (optional)
+
+```bash
+docker compose up --build
+```
+
+- API: http://localhost:8000
+- Frontend: http://localhost:3000
+
+---
+
+## Troubleshooting
+
+**Video stuck on "pending"**
+→ FFmpeg path is wrong. Set the full absolute path in `backend/.env`:
+```ini
+FFMPEG_PATH=C:/ffmpeg/ffmpeg-9.1-essentials_build/bin/ffmpeg.exe
+```
+
+**"Visual encoder provider is not configured"**
+→ Checkpoint not found. Check `VISTA_MODELS_DIR` in `.env` points to the folder containing the `.pt` files.
+
+**Models trying to download despite OFFLINE=1**
+→ The model was never cached. Run `python scripts/download_models.py` once with internet, then set offline flags.
+
+**Port 8000 or 3000 already in use**
+```powershell
+# Kill process on port 8000
+netstat -ano | findstr :8000
+taskkill /PID <pid> /F
+```
+
+**"No module named X"**
+→ Venv not activated. Run `venv\Scripts\Activate.ps1` (Windows) or `source venv/bin/activate` (Mac/Linux) first.
+
+---
+
+## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full technical deep-dive covering all models, training data, pipeline stages, and design decisions.
+
+---
+
+## License
+
+Research prototype. Contact repository owner for usage rights.

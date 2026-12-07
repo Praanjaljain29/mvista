@@ -5,6 +5,7 @@ import type {
   SessionListResponse,
   VideoResponse,
   VideoUploadResponse,
+  VideoListResponse,
   ProcessingJobResponse,
   ProcessingJobListResponse,
   ConversationResponse,
@@ -21,6 +22,10 @@ import type {
   EntityResponse,
   RelationshipResponse,
   EvidenceResponse,
+  AIStatusResponse,
+  AIPipelineTriggerResponse,
+  QAEvidenceItem,
+  QAEvidenceListResponse,
 } from "./types";
 
 const BASE_URL =
@@ -217,6 +222,37 @@ export async function deleteMemoryRecord(
   return request<void>(`/api/memory/${entity}/${id}`, {
     method: "DELETE",
   });
+}
+
+export async function getVideosForSession(
+  sessionId: number
+): Promise<VideoListResponse> {
+  return request<VideoListResponse>(`/api/sessions/${sessionId}/videos`);
+}
+
+// AI pipeline
+export async function getVideoAIStatus(
+  videoId: number
+): Promise<AIStatusResponse> {
+  return request<AIStatusResponse>(`/api/videos/${videoId}/ai-status`);
+}
+
+export async function triggerAIPipeline(
+  videoId: number
+): Promise<AIPipelineTriggerResponse> {
+  return request<AIPipelineTriggerResponse>(
+    `/api/videos/${videoId}/ai-process`,
+    { method: "POST" }
+  );
+}
+
+export async function getConversationEvidence(
+  convId: number
+): Promise<QAEvidenceListResponse> {
+  const items = await request<QAEvidenceItem[]>(
+    `/api/conversations/${convId}/evidence`
+  );
+  return { items, total: items.length };
 }
 
 // System

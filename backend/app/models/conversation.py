@@ -13,6 +13,9 @@ class Conversation(Base):
     session_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("sessions.id"), nullable=False
     )
+    video_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("videos.id"), nullable=True
+    )
     title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -20,6 +23,10 @@ class Conversation(Base):
     )
 
     session = relationship("Session", back_populates="conversations")
+    video = relationship("Video", back_populates="conversations")
     messages = relationship(
         "Message", back_populates="conversation", cascade="all, delete-orphan"
+    )
+    ai_qa_logs = relationship(
+        "AIQALog", back_populates="conversation", cascade="all, delete-orphan"
     )

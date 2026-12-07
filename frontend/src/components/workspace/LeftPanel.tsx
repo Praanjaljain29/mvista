@@ -1,6 +1,10 @@
 "use client";
 import { useState } from "react";
-import type { SessionResponse, VideoResponse } from "@/lib/types";
+import type {
+  SessionResponse,
+  VideoResponse,
+  AIStatusResponse,
+} from "@/lib/types";
 import StatusBadge from "@/components/shared/StatusBadge";
 import UploadDropzone from "@/components/shared/UploadDropzone";
 import Button from "@/components/shared/Button";
@@ -10,6 +14,7 @@ interface LeftPanelProps {
   session: SessionResponse;
   videos: VideoResponse[];
   activeVideoId: number | null;
+  aiStatuses: Record<number, AIStatusResponse>;
   onSelectVideo: (video: VideoResponse) => void;
   onUpload: (file: File) => void;
 }
@@ -25,6 +30,7 @@ export default function LeftPanel({
   session,
   videos,
   activeVideoId,
+  aiStatuses,
   onSelectVideo,
   onUpload,
 }: LeftPanelProps) {
@@ -68,9 +74,22 @@ export default function LeftPanel({
                 {v.original_filename}
               </p>
               <div className="mt-1 flex items-center justify-between">
-                <span className="text-xs text-text-secondary">
-                  {formatDuration(v.duration)}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-text-secondary">
+                    {formatDuration(v.duration)}
+                  </span>
+                  {aiStatuses[v.id]?.embeddings_indexed ? (
+                    <span
+                      className="inline-block h-2 w-2 rounded-full bg-green-500"
+                      title="AI Memory Ready"
+                    />
+                  ) : aiStatuses[v.id]?.visual_encoded ? (
+                    <span
+                      className="inline-block h-2 w-2 rounded-full bg-yellow-500"
+                      title="AI Processing"
+                    />
+                  ) : null}
+                </div>
                 <StatusBadge status={v.upload_status} />
               </div>
             </div>
