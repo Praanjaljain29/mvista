@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     blip_model_id: str = "Salesforce/blip-image-captioning-base"
     qwen_model_id: str = "Qwen/Qwen2.5-0.5B-Instruct"
     minilm_model_id: str = "sentence-transformers/all-MiniLM-L6-v2"
-    smolvlm2_checkpoint: str = ""
+    smolvlm2_adapter_path: str = ""
+    smolvlm2_base_model_id: str = "HuggingFaceTB/SmolVLM2-256M-Video-Instruct"
+    smolvlm2_enabled: bool = False
     inference_device: str = "cpu"
     inference_threads: int = 4
 

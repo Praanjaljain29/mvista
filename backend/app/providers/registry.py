@@ -123,7 +123,6 @@ def register_ai_providers(settings) -> None:
         VistaMemoryExtractionProvider,
     )
     from app.providers.implementations.retrieval_provider import HybridRetrievalProvider
-    from app.providers.implementations.smolvlm2_provider import SmolVLM2Provider
     from app.providers.implementations.temporal_provider import (
         VistaTemporalEncoderProvider,
     )
@@ -135,4 +134,10 @@ def register_ai_providers(settings) -> None:
     registry.register("language_model", QwenLanguageProvider(settings))
     registry.register("retrieval", HybridRetrievalProvider(settings))
     registry.register("memory_extraction", VistaMemoryExtractionProvider(settings))
-    registry.register("video_understanding", SmolVLM2Provider(settings))
+    # 'video_understanding' intentionally stays as the no-op stub: the
+    # experimental SmolVLM2 provider must never be the default video
+    # query model. It is registered separately (only when enabled) under
+    # 'smolvlm2_experimental'.
+    from app.providers.smolvlm2_registration import register_smolvlm2
+
+    register_smolvlm2(registry, settings)
