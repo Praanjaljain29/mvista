@@ -1,12 +1,6 @@
 import os
 
-# ── Force HuggingFace offline mode before any HF import ──────────────────────
-# These must be set in os.environ directly — transformers and huggingface_hub
-# read them at import time, before pydantic-settings loads the .env file.
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
-# Suppress the "unauthenticated requests" warning noise
+# Suppress tokenizer parallelism warning
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 from contextlib import asynccontextmanager

@@ -31,15 +31,23 @@ class HybridRetrievalProvider(RetrievalProvider):
         self._embedder = None
 
     def _load(self) -> None:
-        """Lazy-load the MiniLM sentence transformer."""
+        """Lazy-load MiniLM from local project path — no hub calls."""
         if self._embedder is not None:
             return
-        from sentence_transformers import SentenceTransformer
+        from pathlib import Path
+        import torch
+        from transformers import AutoTokenizer, AutoModel
 
-        self._embedder = SentenceTransformer(self._settings.minilm_model_id)
+        model_path = str(Path(self._settings.vista_models_dir) / "models" / "minilm")
+        self._tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+        self._minilm_model = AutoModel.from_pretrained(model_path, local_files_only=True)
+        self._minilm_model.eval()
+        self._embedder = True  # mark as loaded
 
     def get_status(self) -> ProviderStatus:
-        if not self._settings.minilm_model_id:
+        from pathlib import Path
+        model_path = Path(self._settings.vista_models_dir) / "models" / "minilm"
+        if not model_path.exists():
             return ProviderStatus.NOT_CONFIGURED
         try:
             self._load()
@@ -48,10 +56,23 @@ class HybridRetrievalProvider(RetrievalProvider):
             return ProviderStatus.ERROR
 
     def _embed_query(self, query: str) -> np.ndarray:
-        """Return a 384-dim unit-normalised query vector."""
-        self._load()
-        vec = self._embedder.encode(query, normalize_embeddings=True)
-        return np.array(vec, dtype=np.float32)
+        """Return a 384-dim unit-normalised query vector using MiniLM directly."""
+        import torch
+
+        inputs = self._tokenizer(query, return_tensors="pt", truncation=True, max_length=512, padding=True)
+        with torch.no_grad():
+            outputs = self._minilm_model(**inputs)
+        # Mean pooling
+        token_embeddings = outputs.last_hidden_state
+        attention_mask = inputs["attention_mask"]
+        input_mask_expanded = attention_mask.unsqueeze(-1).expand(token_embeddings.size()).float()
+        vec = (token_embeddings * input_mask_expanded).sum(1) / input_mask_expanded.sum(1).clamp(min=1e-9)
+        vec = vec[0].numpy().astype(np.float32)
+        # Normalise
+        norm = np.linalg.norm(vec)
+        if norm > 0:
+            vec = vec / norm
+        return vec
 
     def _cosine_similarity(self, a: np.ndarray, b: np.ndarray) -> float:
         """Cosine similarity between two pre-normalised vectors."""

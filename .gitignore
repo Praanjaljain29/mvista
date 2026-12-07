@@ -39,6 +39,8 @@ data/exports/
 data/logs/
 backend/data/
 exp_8-12/
+# but allow model directory listing (actual weights too large for git)
+!exp_8-12/.gitkeep
 # Database files
 *.db
 *.sqlite
