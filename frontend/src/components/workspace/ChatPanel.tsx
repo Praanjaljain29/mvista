@@ -1,24 +1,50 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import type { ConversationResponse, MessageResponse } from "@/lib/types";
+import type {
+  ConversationResponse,
+  MessageResponse,
+  AIStatusResponse,
+  QAEvidenceItem,
+} from "@/lib/types";
 import AINotConfigured from "./AINotConfigured";
 import MessageBubble from "./MessageBubble";
+import EvidencePanel from "./EvidencePanel";
 import Button from "@/components/shared/Button";
-import { sendMessage } from "@/lib/api";
-import { Send } from "lucide-react";
+import { sendMessage, getConversationEvidence } from "@/lib/api";
+import { Send, CheckCircle2 } from "lucide-react";
+
+const ABSTAIN_PREFIX =
+  "I do not have information about that in the stored memory";
 
 interface ChatPanelProps {
   conversation: ConversationResponse | null;
   messages: MessageResponse[];
+  videoId: number | null;
+  aiStatus: AIStatusResponse | null;
+}
+
+function aiMemoryActive(status: AIStatusResponse | null): boolean {
+  if (!status) return false;
+  return (
+    status.embeddings_indexed ||
+    status.visual_encoded ||
+    status.temporal_encoded ||
+    status.captions_generated ||
+    status.summary_generated
+  );
 }
 
 export default function ChatPanel({
   conversation,
   messages: initialMessages,
+  videoId,
+  aiStatus,
 }: ChatPanelProps) {
   const [messages, setMessages] = useState<MessageResponse[]>(initialMessages);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [evidence, setEvidence] = useState<QAEvidenceItem[]>([]);
+  const [lastAbstained, setLastAbstained] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -29,6 +55,16 @@ export default function ChatPanel({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  async function refreshEvidence() {
+    if (!conversation) return;
+    try {
+      const data = await getConversationEvidence(conversation.id);
+      setEvidence(data.items);
+    } catch {
+      setEvidence([]);
+    }
+  }
+
   async function handleSend() {
     if (!text.trim() || !conversation || sending) return;
     const content = text.trim();
@@ -38,8 +74,23 @@ export default function ChatPanel({
       const result = await sendMessage(conversation.id, {
         role: "user",
         content,
+        video_id: videoId ?? undefined,
       });
       setMessages((prev) => [...prev, ...result.items]);
+
+      // Detect abstention from the assistant reply content
+      const assistantMsg = result.items.find((m) => m.role === "assistant");
+      setLastAbstained(
+        Boolean(assistantMsg?.content?.startsWith(ABSTAIN_PREFIX))
+      );
+
+      // Evidence is logged server-side; fetch the latest items
+      if (videoId !== null) {
+        await refreshEvidence();
+      } else {
+        setEvidence([]);
+        setLastAbstained(false);
+      }
     } catch {
       // restore on error
       setText(content);
@@ -55,10 +106,21 @@ export default function ChatPanel({
     }
   }
 
+  const aiActive = aiMemoryActive(aiStatus);
+
   return (
     <div className="flex flex-col h-full">
       <div className="p-3 border-b border-border">
-        <AINotConfigured />
+        {aiActive ? (
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={16} className="text-green-500" />
+            <span className="text-xs font-medium text-green-500">
+              AI Memory Active
+            </span>
+          </div>
+        ) : (
+          <AINotConfigured />
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -70,8 +132,22 @@ export default function ChatPanel({
         {messages.map((m) => (
           <MessageBubble key={m.id} message={m} />
         ))}
+        {lastAbstained && (
+          <p className="text-xs text-yellow-500/80 text-center">
+            No evidence found in this video&apos;s memory for that query.
+          </p>
+        )}
         <div ref={bottomRef} />
       </div>
+
+      {evidence.length > 0 && (
+        <EvidencePanel
+          evidence={evidence}
+          onTimestampClick={() => {
+            // CenterPanel/VideoPlayer seek integration is deferred
+          }}
+        />
+      )}
 
       <div className="border-t border-border p-3">
         {!conversation && (
