@@ -17,3 +17,9 @@ class Clip(Base):
 
     video = relationship("Video", back_populates="clips")
     events = relationship("Event", back_populates="clip")
+    ai_segment_descriptions = relationship(
+        "AISegmentDescription", back_populates="clip"
+    )
+    ai_segment_embeddings = relationship(
+        "AISegmentEmbedding", back_populates="clip"
+    )

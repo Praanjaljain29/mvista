@@ -17,3 +17,4 @@ class Frame(Base):
 
     video = relationship("Video", back_populates="frames")
     observations = relationship("Observation", back_populates="frame")
+    ai_frame_captions = relationship("AIFrameCaption", back_populates="frame")

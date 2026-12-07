@@ -45,3 +45,28 @@ class Video(Base):
     evidence = relationship(
         "Evidence", back_populates="video", cascade="all, delete-orphan"
     )
+    conversations = relationship(
+        "Conversation", back_populates="video", cascade="all, delete-orphan"
+    )
+    # AI memory relationships (Experiments 08-12)
+    ai_frame_captions = relationship(
+        "AIFrameCaption", back_populates="video", cascade="all, delete-orphan"
+    )
+    ai_segment_descriptions = relationship(
+        "AISegmentDescription", back_populates="video", cascade="all, delete-orphan"
+    )
+    ai_video_summary = relationship(
+        "AIVideoSummary", back_populates="video", uselist=False, cascade="all, delete-orphan"
+    )
+    ai_segment_embeddings = relationship(
+        "AISegmentEmbedding", back_populates="video", cascade="all, delete-orphan"
+    )
+    ai_change_points = relationship(
+        "AIChangePoint", back_populates="video", cascade="all, delete-orphan"
+    )
+    ai_qa_logs = relationship(
+        "AIQALog", back_populates="video", cascade="all, delete-orphan"
+    )
+    ai_processing_state = relationship(
+        "AIProcessingState", back_populates="video", uselist=False, cascade="all, delete-orphan"
+    )
