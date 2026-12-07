@@ -20,6 +20,7 @@ class ConversationResponse(BaseModel):
 class MessageCreate(BaseModel):
     role: str
     content: str
+    video_id: int | None = None
 
 
 class MessageResponse(BaseModel):
@@ -40,3 +41,15 @@ class ConversationListResponse(BaseModel):
 class MessageListResponse(BaseModel):
     items: list[MessageResponse]
     total: int
+
+
+class QAEvidenceItem(BaseModel):
+    source_type: str
+    timestamp: float | None = None
+    text_content: str
+    score: float
+
+
+class QAMessageResponse(MessageResponse):
+    evidence: list[QAEvidenceItem] | None = None
+    abstained: bool | None = None

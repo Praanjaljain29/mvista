@@ -11,6 +11,7 @@ from app.routers import (
     memory,
     processing,
     providers,
+    research,
     sessions,
     system,
     videos,
@@ -51,6 +52,7 @@ app.include_router(processing.router)
 app.include_router(memory.router)
 app.include_router(conversations.router)
 app.include_router(providers.router)
+app.include_router(research.router)
 app.include_router(system.router)
 
 # Static file mounts — directories are created by init_db() in the lifespan startup

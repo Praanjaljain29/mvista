@@ -8,6 +8,7 @@ from app.schemas.conversation import (
     ConversationResponse,
     MessageCreate,
     MessageListResponse,
+    QAEvidenceItem,
 )
 from app.services import conversation_service
 
@@ -56,7 +57,13 @@ def send_message(
     conv = conversation_service.get_conversation(db, conv_id)
     if conv is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    messages = conversation_service.add_message(db, conv_id, payload.role, payload.content)
+    messages = conversation_service.add_message(
+        db,
+        conv_id,
+        payload.role,
+        payload.content,
+        video_id=payload.video_id,
+    )
     return MessageListResponse(items=messages, total=len(messages))
 
 
@@ -70,3 +77,46 @@ def get_messages(conv_id: int, db: DBSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Conversation not found")
     messages = conversation_service.get_messages(db, conv_id)
     return MessageListResponse(items=messages, total=len(messages))
+
+
+@router.get(
+    "/api/conversations/{conv_id}/evidence",
+    response_model=list[QAEvidenceItem],
+)
+def get_evidence(conv_id: int, db: DBSession = Depends(get_db)):
+    """Return the last 10 evidence items logged for this conversation."""
+    import json
+
+    from app.models.ai_memory import AIQALog
+
+    conv = conversation_service.get_conversation(db, conv_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    logs = (
+        db.query(AIQALog)
+        .filter(AIQALog.conversation_id == conv_id)
+        .order_by(AIQALog.created_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    evidence_items: list[QAEvidenceItem] = []
+    for log in logs:
+        if not log.evidence_json:
+            continue
+        try:
+            items = json.loads(log.evidence_json)
+            for item in items:
+                evidence_items.append(
+                    QAEvidenceItem(
+                        source_type=item.get("source_type", ""),
+                        timestamp=item.get("timestamp"),
+                        text_content=item.get("text_content", ""),
+                        score=float(item.get("score", 0.0)),
+                    )
+                )
+        except (json.JSONDecodeError, KeyError):
+            continue
+
+    return evidence_items[:10]
