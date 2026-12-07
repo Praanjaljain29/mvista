@@ -1,5 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session as DBSession
+from pathlib import Path
 
 from app.config import settings
 from app.database import get_db
@@ -50,7 +52,6 @@ async def upload_video(
 
     background_tasks.add_task(
         video_service.run_processing_pipeline,
-        db,
         record.id,
         str(dest),
         settings.data_dir,
@@ -82,7 +83,30 @@ def get_video(video_id: int, db: DBSession = Depends(get_db)):
     return video
 
 
-@router.delete("/api/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.get("/api/videos/{video_id}/stream")
+def stream_video(video_id: int, db: DBSession = Depends(get_db)):
+    """Stream the video file with proper headers for browser playback and seeking."""
+    video = db.query(Video).filter(Video.id == video_id).first()
+    if video is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    path = Path(video.storage_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Video file not found on disk")
+    # Determine media type from extension
+    ext = path.suffix.lower()
+    media_types = {
+        ".mp4": "video/mp4",
+        ".mov": "video/quicktime",
+        ".mkv": "video/x-matroska",
+        ".avi": "video/x-msvideo",
+        ".webm": "video/webm",
+    }
+    media_type = media_types.get(ext, "video/mp4")
+    return FileResponse(
+        path=str(path),
+        media_type=media_type,
+        filename=video.original_filename,
+    )
 def delete_video(video_id: int, db: DBSession = Depends(get_db)):
     video = db.query(Video).filter(Video.id == video_id).first()
     if video is None:

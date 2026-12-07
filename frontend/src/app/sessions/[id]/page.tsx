@@ -179,36 +179,27 @@ export default function WorkspacePage() {
       };
       setVideos((prev) => [...prev, optimistic]);
 
-      // Start AI processing automatically once media processing finishes
-      setTimeout(() => {
-        triggerAIPipeline(uploaded.id).catch(() => {
-          // AI pipeline trigger is best-effort
-        });
-      }, 3000);
-
-      // Poll until all jobs complete
+      // Poll until media processing jobs complete, then trigger AI pipeline once
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
       }
       pollIntervalRef.current = setInterval(async () => {
         try {
           const jobsData = await getJobsForVideo(uploaded.id);
-          const allDone = jobsData.items.every(
-            (j) => j.status === "completed" || j.status === "failed"
-          );
-          if (allDone || jobsData.items.length === 0) {
+          const mediaDone =
+            jobsData.items.length > 0 &&
+            jobsData.items.every(
+              (j) => j.status === "completed" || j.status === "failed"
+            );
+          if (mediaDone) {
             if (pollIntervalRef.current) {
               clearInterval(pollIntervalRef.current);
               pollIntervalRef.current = null;
             }
-            // Refresh video list
+            // Refresh video list so status dot updates
             await fetchVideos();
-            // Kick off the AI pipeline for this video
-            try {
-              await triggerAIPipeline(uploaded.id);
-            } catch {
-              // best-effort
-            }
+            // Trigger AI pipeline exactly once after media is ready
+            triggerAIPipeline(uploaded.id).catch(() => {});
           }
         } catch {
           if (pollIntervalRef.current) {

@@ -439,3 +439,18 @@ def _load_pil_blank() -> "object":
     return Image.fromarray(
         (128 * np.ones((256, 256, 3), dtype=np.uint8))
     )
+
+
+def run_ai_pipeline_isolated(video_id: int, settings) -> None:
+    """Entry point for background tasks — opens its own DB session.
+
+    This avoids the 'detached instance' / 'closed session' errors that occur
+    when the request-scoped session is passed directly to a background task.
+    """
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        run_ai_pipeline(db, video_id, settings)
+    finally:
+        db.close()

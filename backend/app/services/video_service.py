@@ -167,10 +167,10 @@ def enqueue_ai_pipeline(
     """Create an ai_pipeline job and schedule it as a background task.
 
     Returns the ProcessingJob record (status='queued') immediately.
-    The actual ML work runs in the background.
+    The actual ML work runs in the background with its own DB session.
     """
-    from app.services.ai_pipeline import run_ai_pipeline
+    from app.services.ai_pipeline import run_ai_pipeline_isolated
 
     pipeline_job = job_service.create_job(db, video_id, "ai_pipeline")
-    background_tasks.add_task(run_ai_pipeline, db, video_id, settings)
+    background_tasks.add_task(run_ai_pipeline_isolated, video_id, settings)
     return pipeline_job

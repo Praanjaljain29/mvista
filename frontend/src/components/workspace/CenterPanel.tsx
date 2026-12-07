@@ -24,9 +24,8 @@ export default function CenterPanel({ video }: CenterPanelProps) {
     );
   }
 
-  const videoUrl = `${BASE_URL}/static/videos/${encodeURIComponent(
-    video.storage_path
-  )}`;
+  // Use the dedicated streaming endpoint — avoids Windows path issues with StaticFiles
+  const videoUrl = `${BASE_URL}/api/videos/${video.id}/stream`;
 
   const thumbnails = Array.from({ length: 4 }, (_, i) => ({
     url: `${BASE_URL}/static/thumbnails/${video.id}/thumb_${i}.jpg`,
