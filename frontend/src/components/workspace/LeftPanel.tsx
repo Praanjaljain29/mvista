@@ -92,6 +92,15 @@ export default function LeftPanel({
                 </div>
                 <StatusBadge status={v.upload_status} />
               </div>
+              {aiStatuses[v.id]?.embeddings_indexed && (
+                <a
+                  href={`/memory?video_id=${v.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="mt-1.5 block text-center text-xs text-indigo-400 hover:text-indigo-300 hover:underline"
+                >
+                  View Memory →
+                </a>
+              )}
             </div>
           ))
         )}
