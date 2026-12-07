@@ -6,7 +6,11 @@ from app.database import get_db
 from app.models.ai_memory import AIProcessingState
 from app.models.video import Video
 from app.schemas.ai_status import AIStatusResponse
-from app.schemas.video import VideoResponse, VideoUploadResponse
+from app.schemas.video import (
+    VideoListResponse,
+    VideoResponse,
+    VideoUploadResponse,
+)
 from app.services import video_service
 
 router = APIRouter(tags=["videos"])
@@ -54,6 +58,20 @@ async def upload_video(
     )
 
     return record
+
+
+@router.get(
+    "/api/sessions/{session_id}/videos",
+    response_model=VideoListResponse,
+)
+def list_videos_for_session(session_id: int, db: DBSession = Depends(get_db)):
+    videos = (
+        db.query(Video)
+        .filter(Video.session_id == session_id)
+        .order_by(Video.created_at.desc())
+        .all()
+    )
+    return VideoListResponse(items=videos, total=len(videos))
 
 
 @router.get("/api/videos/{video_id}", response_model=VideoResponse)
