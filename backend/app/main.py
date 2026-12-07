@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -14,10 +16,25 @@ from app.routers import (
     videos,
 )
 
-# Initialise database and data directories before anything else
-init_db()
 
-app = FastAPI(title="VISTA v2", version="2.0.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan: initialise DB and register AI providers on startup."""
+    # Init DB first so tables exist before providers try to query them
+    init_db()
+    # Register concrete providers; each is lazy — no weights are loaded here.
+    # If checkpoints are absent the providers silently return NOT_CONFIGURED.
+    try:
+        from app.providers.registry import register_ai_providers
+        register_ai_providers(settings)
+    except Exception:
+        # Provider registration must never crash the app
+        pass
+    yield
+    # Shutdown: nothing to clean up for CPU-only lazy-loaded models
+
+
+app = FastAPI(title="VISTA v2", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,7 +53,7 @@ app.include_router(conversations.router)
 app.include_router(providers.router)
 app.include_router(system.router)
 
-# Static file mounts — directories are guaranteed to exist because init_db() ran above
+# Static file mounts — directories are created by init_db() in the lifespan startup
 try:
     app.mount(
         "/static/videos",
